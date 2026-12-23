@@ -29,12 +29,16 @@ func NewAzureDriver(cfg map[string]any) (*AzureDriver, error) {
 		return nil, err
 	}
 
+	return newAzureDriver(fmt.Sprintf("https://%s.blob.core.windows.net/", name), name, key, container)
+}
+
+// newAzureDriver takes the service URL so tests can use an emulator.
+func newAzureDriver(serviceURL, name, key, container string) (*AzureDriver, error) {
 	cred, err := azblob.NewSharedKeyCredential(name, key)
 	if err != nil {
 		return nil, fmt.Errorf("azure credential failed: %w", err)
 	}
 
-	serviceURL := fmt.Sprintf("https://%s.blob.core.windows.net/", name)
 	client, err := azblob.NewClientWithSharedKeyCredential(serviceURL, cred, nil)
 	if err != nil {
 		return nil, fmt.Errorf("azure client failed: %w", err)
@@ -73,7 +77,8 @@ func (d *AzureDriver) Delete(ctx context.Context, path string) error {
 }
 
 func (d *AzureDriver) Exists(ctx context.Context, path string) (bool, error) {
-	_, err := d.client.DownloadStream(ctx, d.container, path, nil)
+	blob := d.client.ServiceClient().NewContainerClient(d.container).NewBlobClient(path)
+	_, err := blob.GetProperties(ctx, nil)
 	if err != nil {
 		if bloberror.HasCode(err, bloberror.BlobNotFound) {
 			return false, nil

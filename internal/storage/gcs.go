@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -63,7 +64,7 @@ func (d *GCSDriver) Delete(ctx context.Context, path string) error {
 func (d *GCSDriver) Exists(ctx context.Context, path string) (bool, error) {
 	_, err := d.client.Bucket(d.bucket).Object(path).Attrs(ctx)
 	if err != nil {
-		if err == gcStorage.ErrObjectNotExist {
+		if errors.Is(err, gcStorage.ErrObjectNotExist) {
 			return false, nil
 		}
 		return false, fmt.Errorf("gcs attrs failed: %w", err)

@@ -8,6 +8,7 @@ SupaCraft: one Go binary that turns `supacraft.json` into a REST backend (SQLite
 go build -o supacraft .
 go test ./...
 go vet ./...
+go test -tags e2e ./e2e   # the built binary, end to end; CONTRIBUTING.md has the storage emulators
 ```
 
 ## Layout
@@ -23,6 +24,7 @@ go vet ./...
 - `internal/jobs/` — the background job worker (started with cron) and webhook delivery; the queue itself is `tenant/jobs.go` (`_supacraft_jobs` in each tenant DB), filled by the `job.enqueue` step and by `tenant.EmitWebhooks`. Any new code path that writes table rows must call `tenant.EmitChanges` (webhooks + the realtime change log), with the transaction when there is one.
 - `internal/realtime/` — the WebSocket change feed (`GET /realtime`, `handler/realtime.go`): it tails `_supacraft_changes` (`tenant/changes.go`) and sends each subscriber the rows its `query` access rules allow.
 - `internal/testrun/` — `seed` and `tests` (never deployed). Tests run each request on a fresh seeded database in a temp dir with a `pipeline.Sandbox` in the request context: email is captured and `http.request` only reaches `http_mocks`. Anything new that talks to the outside world must honour the sandbox.
+- `e2e/` — end-to-end tests of the built binary (build tag `e2e`). `internal/storage/roundtrip_test.go` is the check every storage driver must pass.
 - `sqlitedb/` and `sqlitedb/ddl` — provisioning and additive migrations. `studio/` — read-only data browser.
 
 ## Rules
