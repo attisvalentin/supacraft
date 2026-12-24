@@ -78,8 +78,13 @@ func HandleFileUpload(pool *tenant.PoolManager, serverCfg *config.Config) http.H
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "failed to read file"})
 			return
 		}
-		buf = buf[:n]
-		detectedMIME := http.DetectContentType(buf)
+		detectedMIME := http.DetectContentType(buf[:n])
+		// Rewind instead of putting the bytes back with a MultiReader: S3 needs
+		// a body that can seek when the endpoint is plain http.
+		if _, err := file.Seek(0, io.SeekStart); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "failed to read file"})
+			return
+		}
 
 		// Validate MIME against allowlist
 		if len(cfg.APISettings.Storage.AllowedMimes) > 0 {
@@ -140,10 +145,7 @@ func HandleFileUpload(pool *tenant.PoolManager, serverCfg *config.Config) http.H
 			return
 		}
 
-		// Reconstruct reader: 512-byte buffer + rest of file
-		combinedReader := io.MultiReader(bytes.NewReader(buf), file)
-
-		if err := driver.Put(r.Context(), storagePath, combinedReader, header.Size); err != nil {
+		if err := driver.Put(r.Context(), storagePath, file, header.Size); err != nil {
 			forgetFailedUpload(r.Context(), driver, dbPool, storagePath, dest)
 			writeErrorJSON(w, r, http.StatusInternalServerError, fmt.Sprintf("file upload failed: %v", err))
 			return
